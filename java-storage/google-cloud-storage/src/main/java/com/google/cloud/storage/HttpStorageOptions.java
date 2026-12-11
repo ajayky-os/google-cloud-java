@@ -582,7 +582,8 @@ public class HttpStorageOptions extends StorageOptions {
     @Override
     public ServiceRpc create(StorageOptions options) {
       if (options instanceof HttpStorageOptions) {
-        HttpStorageOptions httpStorageOptions = (HttpStorageOptions) options;
+        HttpStorageOptions httpStorageOptions =
+            TrackingSslSocketFactory.maybeWrapOptionsForRpc((HttpStorageOptions) options);
         return new HttpStorageRpc(httpStorageOptions);
       } else {
         throw new IllegalArgumentException("Only HttpStorageOptions supported");

@@ -735,7 +735,8 @@ final class HedgedReadRace {
     }
 
     private void abortContext(HedgingAttemptContext ctx) {
-      if (ctx.markAborted()) {
+      if (ctx.markAborted(
+          sock -> resources.submitReaper(() -> HedgingAttemptContext.closeQuietly(sock)))) {
         stats.recordAttemptAborted();
       }
     }

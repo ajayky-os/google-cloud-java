@@ -49,6 +49,7 @@ final class HedgingResources implements AutoCloseable {
 
   private final ExecutorService readPool;
   private final ExecutorService hedgePool;
+  private final ExecutorService reaperPool;
   private final HedgingStats stats;
   private final LongSupplier nanoClock;
   private volatile boolean closed;
@@ -77,8 +78,10 @@ final class HedgingResources implements AutoCloseable {
 
     long id = INSTANCE_COUNTER.incrementAndGet();
     int hedgeThreads = config.getMaxConcurrentHedges();
+    int reaperThreads = Math.max(4, Math.min(16, hedgeThreads));
     this.readPool = newCachedDaemonPool("gcs-hedged-read-" + id + "-");
     this.hedgePool = newLazyPool(hedgeThreads, "gcs-hedge-" + id + "-");
+    this.reaperPool = newLazyPool(reaperThreads, "gcs-hedge-reaper-" + id + "-");
 
     this.maxConcurrentHedges = config.getMaxConcurrentHedges();
     this.maxBufferBytes = config.getMaxHedgeBufferBytes();
@@ -259,6 +262,14 @@ final class HedgingResources implements AutoCloseable {
     return closed;
   }
 
+  void submitReaper(Runnable task) {
+    try {
+      reaperPool.execute(task);
+    } catch (RejectedExecutionException e) {
+      task.run();
+    }
+  }
+
   @Override
   public void close() {
     closed = true;
@@ -268,5 +279,6 @@ final class HedgingResources implements AutoCloseable {
         ((CancelableTask) dropped).cancelOnShutdown();
       }
     }
+    reaperPool.shutdownNow();
   }
 }
