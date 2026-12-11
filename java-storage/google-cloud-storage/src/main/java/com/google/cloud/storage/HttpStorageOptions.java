@@ -69,6 +69,7 @@ public class HttpStorageOptions extends StorageOptions {
   private final HttpRetryAlgorithmManager retryAlgorithmManager;
   private transient RetryDependenciesAdapter retryDepsAdapter;
   private final BlobWriteSessionConfig blobWriteSessionConfig;
+  private HttpReadHedgingConfig readHedgingConfig;
 
   private transient OpenTelemetry openTelemetry;
 
@@ -80,6 +81,7 @@ public class HttpStorageOptions extends StorageOptions {
                 builder.storageRetryStrategy, defaults().getStorageRetryStrategy()));
     retryDepsAdapter = new RetryDependenciesAdapter();
     blobWriteSessionConfig = builder.blobWriteSessionConfig;
+    readHedgingConfig = builder.readHedgingConfig;
     openTelemetry = builder.openTelemetry;
   }
 
@@ -107,6 +109,20 @@ public class HttpStorageOptions extends StorageOptions {
     return openTelemetry;
   }
 
+  /**
+   * The read hedging configuration applied to {@link Storage#reader} channels created by this
+   * client. Defaults to {@link HttpReadHedgingConfig#disabled()}.
+   *
+   * <p>Note: {@link Storage#readAllBytes} and {@link Storage#downloadTo} are not hedged; chunked
+   * downloads via {@code TransferManager} use {@link Storage#reader} and inherit this setting.
+   *
+   * @since 2.81.0 This new api is in preview and is subject to breaking changes.
+   */
+  @BetaApi
+  public HttpReadHedgingConfig getReadHedgingConfig() {
+    return readHedgingConfig;
+  }
+
   @Override
   public HttpStorageOptions.Builder toBuilder() {
     return new HttpStorageOptions.Builder(this);
@@ -122,6 +138,7 @@ public class HttpStorageOptions extends StorageOptions {
     return Objects.hash(
         retryAlgorithmManager,
         blobWriteSessionConfig,
+        readHedgingConfig,
         openTelemetry,
         isEnableOtelMetrics(),
         isEnableOtelDebugMetrics(),
@@ -141,6 +158,7 @@ public class HttpStorageOptions extends StorageOptions {
     HttpStorageOptions that = (HttpStorageOptions) o;
     return Objects.equals(retryAlgorithmManager, that.retryAlgorithmManager)
         && Objects.equals(blobWriteSessionConfig, that.blobWriteSessionConfig)
+        && Objects.equals(readHedgingConfig, that.readHedgingConfig)
         && Objects.equals(openTelemetry, that.openTelemetry)
         && isEnableOtelMetrics() == that.isEnableOtelMetrics()
         && isEnableOtelDebugMetrics() == that.isEnableOtelDebugMetrics()
@@ -153,6 +171,9 @@ public class HttpStorageOptions extends StorageOptions {
     in.defaultReadObject();
     this.retryDepsAdapter = new RetryDependenciesAdapter();
     this.openTelemetry = HttpStorageOptions.getDefaultInstance().getOpenTelemetry();
+    if (this.readHedgingConfig == null) {
+      this.readHedgingConfig = HttpReadHedgingConfig.disabled();
+    }
   }
 
   public static HttpStorageOptions.Builder newBuilder() {
@@ -177,6 +198,7 @@ public class HttpStorageOptions extends StorageOptions {
     private StorageRetryStrategy storageRetryStrategy;
     private BlobWriteSessionConfig blobWriteSessionConfig =
         HttpStorageDefaults.INSTANCE.getDefaultStorageWriterConfig();
+    private HttpReadHedgingConfig readHedgingConfig = HttpReadHedgingConfig.disabled();
     private OpenTelemetry openTelemetry = HttpStorageDefaults.INSTANCE.getDefaultOpenTelemetry();
 
     Builder() {}
@@ -186,6 +208,7 @@ public class HttpStorageOptions extends StorageOptions {
       HttpStorageOptions hso = (HttpStorageOptions) options;
       this.storageRetryStrategy = hso.retryAlgorithmManager.retryStrategy;
       this.blobWriteSessionConfig = hso.blobWriteSessionConfig;
+      this.readHedgingConfig = hso.readHedgingConfig;
       this.openTelemetry = hso.getOpenTelemetry();
     }
 
@@ -296,6 +319,30 @@ public class HttpStorageOptions extends StorageOptions {
           "The provided instance of BlobWriteSessionConfig is not compatible with this HTTP"
               + " transport.");
       this.blobWriteSessionConfig = blobWriteSessionConfig;
+      return this;
+    }
+
+    /**
+     * Configure speculative HTTP read hedging for {@link Storage#reader} channels created by this
+     * client. Defaults to {@link HttpReadHedgingConfig#disabled()}.
+     *
+     * <p>Hedging applies to streaming reads via {@link Storage#reader}; one-shot helpers such as
+     * {@link Storage#readAllBytes} and {@link Storage#downloadTo} are not hedged. Immediate socket
+     * preemption of losing attempts requires HTTPS over the default transport factory outside App
+     * Engine Standard 7; custom {@link HttpTransportOptions.Builder#setHttpTransportFactory}
+     * implementations, plaintext/emulator endpoints, and App Engine Standard 7 fall back to
+     * cooperative cancellation.
+     *
+     * @param readHedgingConfig a non-null {@link HttpReadHedgingConfig}
+     * @return the builder
+     * @see HttpReadHedgingConfig
+     * @since 2.81.0 This new api is in preview and is subject to breaking changes.
+     */
+    @BetaApi
+    public HttpStorageOptions.Builder setReadHedgingConfig(
+        @NonNull HttpReadHedgingConfig readHedgingConfig) {
+      this.readHedgingConfig =
+          requireNonNull(readHedgingConfig, "readHedgingConfig must be non null");
       return this;
     }
 

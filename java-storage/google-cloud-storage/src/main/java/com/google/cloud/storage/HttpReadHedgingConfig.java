@@ -19,6 +19,7 @@ package com.google.cloud.storage;
 import static com.google.common.base.Preconditions.checkArgument;
 import static java.util.Objects.requireNonNull;
 
+import com.google.api.core.BetaApi;
 import com.google.common.base.MoreObjects;
 import java.io.IOException;
 import java.io.InvalidObjectException;
@@ -36,8 +37,11 @@ import java.util.Objects;
  * healthy transfers do not trigger premature backup reads while small reads remain responsive.
  *
  * <p>Disabled by default; obtain an enabled configuration via {@link #newBuilder()}.
+ *
+ * @since 2.81.0 This new api is in preview and is subject to breaking changes.
  */
-final class HttpReadHedgingConfig implements Serializable {
+@BetaApi
+public final class HttpReadHedgingConfig implements Serializable {
   private static final long serialVersionUID = 4203110839441329481L;
 
   static final Duration DEFAULT_HEDGE_DELAY = Duration.ofMillis(500);
@@ -76,52 +80,81 @@ final class HttpReadHedgingConfig implements Serializable {
     this.raceEveryRead = b.raceEveryRead;
   }
 
-  /** Returns a configuration with HTTP read hedging disabled (the default). */
-  static HttpReadHedgingConfig disabled() {
+  /**
+   * Returns a configuration with HTTP read hedging disabled (the default).
+   *
+   * @since 2.81.0 This new api is in preview and is subject to breaking changes.
+   */
+  public static HttpReadHedgingConfig disabled() {
     return DISABLED;
   }
 
-  /** Returns a new builder initialized with hedging enabled and conservative defaults. */
-  static Builder newBuilder() {
+  /**
+   * Returns a new builder initialized with hedging enabled and conservative defaults.
+   *
+   * @since 2.81.0 This new api is in preview and is subject to breaking changes.
+   */
+  public static Builder newBuilder() {
     return new Builder(true);
   }
 
-  /** Returns a builder pre-populated with this configuration's values. */
-  Builder toBuilder() {
+  /**
+   * Returns a builder pre-populated with this configuration's values, including {@link
+   * #isEnabled()}. To enable hedging starting from {@link #disabled()}, call {@link
+   * Builder#setEnabled(boolean) setEnabled(true)} on the returned builder or start from {@link
+   * #newBuilder()}.
+   *
+   * @since 2.81.0 This new api is in preview and is subject to breaking changes.
+   */
+  public Builder toBuilder() {
     return new Builder(this);
   }
 
-  /** Whether HTTP read hedging is enabled. */
-  boolean isEnabled() {
+  /**
+   * Whether HTTP read hedging is enabled.
+   *
+   * @since 2.81.0 This new api is in preview and is subject to breaking changes.
+   */
+  public boolean isEnabled() {
     return enabled;
   }
 
   /**
    * Base delay before dispatching a backup read request. Defaults to {@code 500 ms}. Effective
    * delay for a chunk of {@code N} bytes is {@code hedgeDelay + N / (20 MiB/s)}.
+   *
+   * @since 2.81.0 This new api is in preview and is subject to breaking changes.
    */
-  Duration getHedgeDelay() {
+  public Duration getHedgeDelay() {
     return hedgeDelay;
   }
 
-  /** Maximum number of hedge attempts allowed in flight simultaneously per client. Default 16. */
-  int getMaxConcurrentHedges() {
+  /**
+   * Maximum number of hedge attempts allowed in flight simultaneously per client. Defaults to 16.
+   *
+   * @since 2.81.0 This new api is in preview and is subject to breaking changes.
+   */
+  public int getMaxConcurrentHedges() {
     return maxConcurrentHedges;
   }
 
   /**
    * Maximum sustained rate of hedge dispatches per second per client ({@code 0.0} disables rate
    * limiting). Defaults to {@code 20.0}.
+   *
+   * @since 2.81.0 This new api is in preview and is subject to breaking changes.
    */
-  double getMaxHedgesPerSecond() {
+  public double getMaxHedgesPerSecond() {
     return maxHedgesPerSecond;
   }
 
   /**
    * Maximum aggregate staging memory in bytes across all in-flight hedge attempts per client
    * ({@code 0} disables the memory limit). Defaults to {@code 128 MiB}.
+   *
+   * @since 2.81.0 This new api is in preview and is subject to breaking changes.
    */
-  long getMaxHedgeMemoryBytes() {
+  public long getMaxHedgeMemoryBytes() {
     return maxHedgeMemoryBytes;
   }
 
@@ -205,7 +238,13 @@ final class HttpReadHedgingConfig implements Serializable {
     }
   }
 
-  static final class Builder {
+  /**
+   * Builder for {@link HttpReadHedgingConfig}.
+   *
+   * @since 2.81.0 This new api is in preview and is subject to breaking changes.
+   */
+  @BetaApi
+  public static final class Builder {
     private boolean enabled;
     private Duration hedgeDelay = DEFAULT_HEDGE_DELAY;
     private int maxConcurrentHedges = DEFAULT_MAX_CONCURRENT_HEDGES;
@@ -233,22 +272,34 @@ final class HttpReadHedgingConfig implements Serializable {
       this.raceEveryRead = src.raceEveryRead;
     }
 
-    /** Enables or disables HTTP read hedging. */
-    Builder setEnabled(boolean enabled) {
+    /**
+     * Enables or disables HTTP read hedging.
+     *
+     * @since 2.81.0 This new api is in preview and is subject to breaking changes.
+     */
+    public Builder setEnabled(boolean enabled) {
       this.enabled = enabled;
       return this;
     }
 
-    /** Sets the base delay before dispatching a backup read request. Must be non-negative. */
-    Builder setHedgeDelay(Duration hedgeDelay) {
+    /**
+     * Sets the base delay before dispatching a backup read request. Must be non-negative.
+     *
+     * @since 2.81.0 This new api is in preview and is subject to breaking changes.
+     */
+    public Builder setHedgeDelay(Duration hedgeDelay) {
       requireNonNull(hedgeDelay, "hedgeDelay must be non null");
       checkArgument(!hedgeDelay.isNegative(), "hedgeDelay must be >= 0, got %s", hedgeDelay);
       this.hedgeDelay = hedgeDelay;
       return this;
     }
 
-    /** Sets the maximum number of simultaneous in-flight hedges per client. Must be >= 1. */
-    Builder setMaxConcurrentHedges(int maxConcurrentHedges) {
+    /**
+     * Sets the maximum number of simultaneous in-flight hedges per client. Must be >= 1.
+     *
+     * @since 2.81.0 This new api is in preview and is subject to breaking changes.
+     */
+    public Builder setMaxConcurrentHedges(int maxConcurrentHedges) {
       checkArgument(
           maxConcurrentHedges >= 1,
           "maxConcurrentHedges must be >= 1, got %s",
@@ -260,8 +311,10 @@ final class HttpReadHedgingConfig implements Serializable {
     /**
      * Sets the sustained rate limit of hedge dispatches per second per client ({@code 0.0} disables
      * rate limiting). Must be finite and >= 0.
+     *
+     * @since 2.81.0 This new api is in preview and is subject to breaking changes.
      */
-    Builder setMaxHedgesPerSecond(double maxHedgesPerSecond) {
+    public Builder setMaxHedgesPerSecond(double maxHedgesPerSecond) {
       checkArgument(
           Double.isFinite(maxHedgesPerSecond) && maxHedgesPerSecond >= 0.0,
           "maxHedgesPerSecond must be finite and >= 0, got %s",
@@ -273,8 +326,10 @@ final class HttpReadHedgingConfig implements Serializable {
     /**
      * Sets the maximum aggregate staging memory in bytes for in-flight hedges per client ({@code 0}
      * disables the limit). Must be >= 0.
+     *
+     * @since 2.81.0 This new api is in preview and is subject to breaking changes.
      */
-    Builder setMaxHedgeMemoryBytes(long maxHedgeMemoryBytes) {
+    public Builder setMaxHedgeMemoryBytes(long maxHedgeMemoryBytes) {
       checkArgument(
           maxHedgeMemoryBytes >= 0,
           "maxHedgeMemoryBytes must be >= 0, got %s",
@@ -306,7 +361,12 @@ final class HttpReadHedgingConfig implements Serializable {
       return this;
     }
 
-    HttpReadHedgingConfig build() {
+    /**
+     * Builds the immutable {@link HttpReadHedgingConfig}.
+     *
+     * @since 2.81.0 This new api is in preview and is subject to breaking changes.
+     */
+    public HttpReadHedgingConfig build() {
       return new HttpReadHedgingConfig(this);
     }
   }

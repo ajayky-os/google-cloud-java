@@ -98,6 +98,12 @@ class ApiaryUnbufferedReadableByteChannel implements UnbufferedReadableByteChann
         new BasicResultRetryAlgorithm<Object>() {
           @Override
           public boolean shouldRetry(Throwable previousThrowable, Object previousResponse) {
+            if (HedgingAttemptContext.isCurrentAttemptAborted()) {
+              if (previousThrowable != null) {
+                result.setException(previousThrowable);
+              }
+              return false;
+            }
             boolean shouldRetry = resultRetryAlgorithm.shouldRetry(previousThrowable, null);
             if (previousThrowable != null && !shouldRetry) {
               result.setException(previousThrowable);

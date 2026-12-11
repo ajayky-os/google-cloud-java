@@ -127,12 +127,18 @@ final class StorageImpl extends BaseService<StorageOptions> implements Storage, 
   final StorageRpc storageRpc;
   final WriterFactory writerFactory;
   final Retrier retrier;
+  // Non-null only when HttpStorageOptions#getReadHedgingConfig() is enabled.
+  private final @Nullable HedgingResources hedgingResources;
 
   StorageImpl(HttpStorageOptions options, WriterFactory writerFactory, Retrier retrier) {
     super(options);
     this.retryAlgorithmManager = options.getRetryAlgorithmManager();
     this.storageRpc = options.getStorageRpcV1();
     this.writerFactory = writerFactory;
+    this.hedgingResources =
+        options.getReadHedgingConfig().isEnabled()
+            ? new HedgingResources(options.getReadHedgingConfig(), createHedgingStats(options))
+            : null;
     try {
       String resolvedApiaryHost = options.getResolvedApiaryHost("storage");
       URI uri = new URI(resolvedApiaryHost);
@@ -144,9 +150,24 @@ final class StorageImpl extends BaseService<StorageOptions> implements Storage, 
     this.retrier = retrier;
   }
 
+  static HedgingStats createHedgingStats(HttpStorageOptions options) {
+    return HedgingStats.NOOP;
+  }
+
+  @Nullable
+  HedgingResources getHedgingResources() {
+    return hedgingResources;
+  }
+
   @Override
   public void close() throws Exception {
-    getOptions().closeStorageClientMetrics();
+    try {
+      if (hedgingResources != null) {
+        hedgingResources.close();
+      }
+    } finally {
+      getOptions().closeStorageClientMetrics();
+    }
   }
 
   @Override
@@ -774,11 +795,28 @@ final class StorageImpl extends BaseService<StorageOptions> implements Storage, 
     Opts<ObjectSourceOpt> opts = Opts.unwrap(options).resolveFrom(blob);
     StorageObject storageObject = Conversions.json().blobId().encode(blob);
     ImmutableMap<StorageRpc.Option, ?> optionsMap = opts.getRpcOptions();
+    StorageClientMetrics clientMetrics = getOptions().getStorageClientMetrics();
     StorageMetricsContext metricsContext =
-        StorageClientMetrics.createMultiStepContext(
-            getOptions().getStorageClientMetrics(), "ReadObject");
-    return new BlobReadChannelV2(
-        storageObject, optionsMap, BlobReadChannelContext.from(this), metricsContext);
+        StorageClientMetrics.createMultiStepContext(clientMetrics, "ReadObject");
+    BlobReadChannelContext ctx = BlobReadChannelContext.from(this);
+    if (hedgingResources == null) {
+      return new BlobReadChannelV2(storageObject, optionsMap, ctx, metricsContext);
+    }
+    HttpReadHedgingConfig hedging = getOptions().getReadHedgingConfig();
+    HedgedReadRace.ChildFactory factory =
+        (spec, generation, chunkSize) -> {
+          StorageObject so = storageObject;
+          if (generation != null && so.getGeneration() == null) {
+            so = so.clone().setGeneration(generation);
+          }
+          // Pass null metricsContext to children so aborted/losing attempts never mark the
+          // outer ReadObject operation as failed; HedgedReadChannel records the single outcome.
+          BlobReadChannelV2 child = new BlobReadChannelV2(so, optionsMap, ctx, null);
+          child.setChunkSize(chunkSize);
+          child.setByteRangeSpec(spec);
+          return child;
+        };
+    return new HedgedReadChannel(hedgingResources, hedging, factory, clientMetrics, metricsContext);
   }
 
   @Override
