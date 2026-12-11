@@ -198,6 +198,7 @@ final class StorageClientMetrics implements AutoCloseable {
   @Nullable private final LongCounter networkIo;
   @Nullable private final DoubleHistogram credentialRefreshDuration;
 
+  private final Meter meter;
   private final Attributes clientAttributes;
   private final Attributes baseAttributes;
   @Nullable private final SdkMeterProvider ownedMeterProvider;
@@ -209,6 +210,7 @@ final class StorageClientMetrics implements AutoCloseable {
       @Nullable SdkMeterProvider ownedMeterProvider,
       boolean enableOtelMetrics,
       boolean enableOtelDebugMetrics) {
+    this.meter = meter;
     this.clientAttributes = clientAttributes;
     this.baseAttributes = baseAttributes;
     this.ownedMeterProvider = ownedMeterProvider;
@@ -459,6 +461,10 @@ final class StorageClientMetrics implements AutoCloseable {
   static StorageMetricsContext createMultiStepContext(
       @Nullable StorageClientMetrics metrics, String operationName) {
     return metrics != null ? metrics.createMultiStepContext(operationName) : null;
+  }
+
+  Meter getMeter() {
+    return meter;
   }
 
   @Override

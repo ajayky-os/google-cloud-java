@@ -151,7 +151,7 @@ final class StorageImpl extends BaseService<StorageOptions> implements Storage, 
   }
 
   static HedgingStats createHedgingStats(HttpStorageOptions options) {
-    return HedgingStats.NOOP;
+    return OtelHedgingStats.fromOptions(options);
   }
 
   @Nullable
